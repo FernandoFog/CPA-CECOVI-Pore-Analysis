@@ -11,8 +11,18 @@ authors:
     given-names: María Fernanda
     orcid: "https://orcid.org/0000-0002-5349-0969"
     affiliation: "Centro de Investigación y Desarrollo para la Construcción y la Vivienda, Argentina"
-version: "1.1.0"
+abstract: >-
+  CPA analyzes X-ray computed tomography slices of pervious concrete.
+  It measures pore areas and equivalent diameters, identifies pores connected
+  to the sample exterior, estimates closed pore volumes, and exports
+  measurements, histograms and three-dimensional pore meshes.
+keywords:
+  - X-ray computed tomography
+  - pervious concrete
+  - pore connectivity
+  - porosity
+version: "1.1.1"
 date-released: 2026-12-24
 license: MIT
 repository-code: "https://github.com/FernandoFog/CPA-CECOVI-Pore-Analysis"
-url: "https://github.com/FernandoFog/CPA-CECOVI-Pore-Analysis/releases/tag/v1.1.0"
+url: "https://github.com/FernandoFog/CPA-CECOVI-Pore-Analysis/releases/tag/v1.1.1"

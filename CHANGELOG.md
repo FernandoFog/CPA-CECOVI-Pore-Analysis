@@ -7,6 +7,17 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-24
+
+### Added
+
+- Added software citation metadata, author ORCIDs and a summary for Zenodo.
+
+### Fixed
+
+- Restored the missing version heading for 1.1.0. The application code and
+  analysis methods are unchanged from 1.1.0.
+
 ## [1.1.0] - 2026-12-24
 
 ### Added
@@ -51,6 +62,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - STL mesh export.
 - Graphical user interface.
 
-[Unreleased]: https://github.com/FernandoFog/CPA-CECOVI-Pore-Analysis/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/FernandoFog/CPA-CECOVI-Pore-Analysis/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/FernandoFog/CPA-CECOVI-Pore-Analysis/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/FernandoFog/CPA-CECOVI-Pore-Analysis/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/FernandoFog/CPA-CECOVI-Pore-Analysis/releases/tag/v1.0.0

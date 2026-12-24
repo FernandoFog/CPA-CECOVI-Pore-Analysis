@@ -96,6 +96,11 @@ The pipeline follows these steps:
    - Full workflow orchestration
    - Implemented in: `pipeline.py` 
 
+## Contributing and support
+
+See the [contribution guide](CONTRIBUTING.md) to ask for help, report a problem,
+suggest a feature or submit a pull request.
+
 ## 📦 Installation
 
 ```bash

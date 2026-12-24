@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use CPA in your research, please cite the software version you used."
+type: software
+title: "CPA – CECOVI Pore Analysis"
+authors:
+  - family-names: Fogliatti
+    given-names: Fernando
+    orcid: "https://orcid.org/0009-0002-1738-1447"
+    affiliation: "Centro de Investigación y Desarrollo para la Construcción y la Vivienda, Argentina"
+  - family-names: Carrasco
+    given-names: María Fernanda
+    orcid: "https://orcid.org/0000-0002-5349-0969"
+    affiliation: "Centro de Investigación y Desarrollo para la Construcción y la Vivienda, Argentina"
+version: "1.1.0"
+date-released: 2026-12-24
+license: MIT
+repository-code: "https://github.com/FernandoFog/CPA-CECOVI-Pore-Analysis"
+url: "https://github.com/FernandoFog/CPA-CECOVI-Pore-Analysis/releases/tag/v1.1.0"

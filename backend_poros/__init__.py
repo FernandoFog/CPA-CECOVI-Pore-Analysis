@@ -30,11 +30,19 @@ from .pores3d import (
     compute_internal_components,
     compute_internal_components_volumes,
 )
-from .pipeline import run_full_analysis, export_pores_stl
-from .analysis_2d import (        
-    compute_per_image_analysis,
+from .pipeline import run_full_analysis
+from .analysis_2d import compute_per_image_analysis
+from .export import (
     export_per_image_analysis_to_csv,
+    export_pores_stl,
+    export_slice_chart,
+    export_slice_csv,
+    export_slice_image,
+    export_volumes_csv,
 )
+from .image_processing import image_resolution
+from .preview import Preview, prepare_preview
+from .results import SliceDistribution, SliceSeries, format_results_summary
 
 __all__ = [
     "GeometryConfig",
@@ -64,7 +72,16 @@ __all__ = [
     "compute_internal_components_volumes",
     "run_full_analysis",
     "export_pores_stl",
-    "compute_per_image_analysis",          
-    "export_per_image_analysis_to_csv",  
+    "compute_per_image_analysis",
+    "export_per_image_analysis_to_csv",
+    "export_volumes_csv",
+    "export_slice_chart",
+    "export_slice_csv",
+    "export_slice_image",
+    "SliceDistribution",
+    "SliceSeries",
+    "image_resolution",
+    "Preview",
+    "prepare_preview",
+    "format_results_summary",
 ]
-

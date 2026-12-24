@@ -1,62 +1,22 @@
 from __future__ import annotations
 
-from typing import List, Dict, Tuple
-import csv
-from pathlib import Path
+from typing import List
 
 import numpy as np
-
-
 from skimage import measure
-from .models import (
-    MaskConfig,
-    GeometryConfig,
-    AnalysisResult,
-    ImageAnalysisRecord,
-)
 
-
-def _build_circular_mask(shape: Tuple[int, int], mask_cfg: MaskConfig) -> np.ndarray:
-    """
-    Misma lógica geométrica que en segmentation._build_circular_mask,
-    pero local a este módulo.
-    """
-    h, w = shape
-    if not mask_cfg.use_circular_mask:
-        return np.ones((h, w), dtype=bool)
-
-    dy, dx = mask_cfg.circle_center_offset
-    cy = h // 2 + dy
-    cx = w // 2 + dx
-    radio = min(h, w) // 2 - mask_cfg.circle_margin
-
-    if radio <= 0:
-        return np.zeros((h, w), dtype=bool)
-
-    Y, X = np.ogrid[:h, :w]
-    dist2 = (X - cx) ** 2 + (Y - cy) ** 2
-    mask = dist2 <= radio ** 2
-    return mask
-
+# Mantener disponible la ruta de importación anterior.
+from .export import export_per_image_analysis_to_csv as export_per_image_analysis_to_csv
+from .image_processing import build_circular_mask
+from .models import MaskConfig, GeometryConfig, AnalysisResult, ImageAnalysisRecord
 
 
 def _build_pore_mask(matriz_poros: np.ndarray) -> np.ndarray:
-    """Máscara booleana de poros, equivalente a (matriz != "") en analisis.py.
-
-    - Si la matriz es de strings/objetos: considera poro a cualquier valor distinto de "".
-    - Si la matriz es numérica: considera fondo al valor MÁS FRECUENTE (mode) y marca poro
-      a todo lo distinto a ese valor. Esto evita errores típicos como usar `> 0` cuando
-      el fondo es -1 y los IDs empiezan en 0 (o cualquier convención similar).
-    """
+    """La segmentación asigna 0 al fondo e IDs positivos a los poros."""
     if matriz_poros.dtype.kind in {"U", "S", "O"}:
         # analisis.py: fondo = ""
         return matriz_poros != ""
-    # numérico: inferir fondo como el valor modal (más frecuente)
-    vals, counts = np.unique(matriz_poros, return_counts=True)
-    if vals.size == 0:
-        return np.zeros_like(matriz_poros, dtype=bool)
-    fondo = vals[int(np.argmax(counts))]
-    return matriz_poros != fondo
+    return matriz_poros > 0
 
 
 def _normalize_external_ids(external_ids, matriz_poros: np.ndarray):
@@ -136,7 +96,7 @@ def compute_per_image_analysis(
         h, w = matriz_poros.shape
 
         # Máscara circular y área
-        mascara_circular = _build_circular_mask((h, w), mask_cfg)
+        mascara_circular = build_circular_mask((h, w), mask_cfg, purpose="analysis_2d")
         area_mascara = int(np.count_nonzero(mascara_circular))
 
         # --- TODOS LOS POROS ---
@@ -178,44 +138,3 @@ def compute_per_image_analysis(
         )
 
     return records
-
-
-def export_per_image_analysis_to_csv(
-    records: List[ImageAnalysisRecord],
-    output_path: str | Path,
-) -> str:
-    """
-    Exporta los registros a un CSV.
-    """
-    output_path = str(output_path)
-
-    with open(output_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f, delimiter=";")
-        writer.writerow([
-            "imagen",
-            "pixeles_poro",
-            "area_mascara_pixeles",
-            "porosidad",
-            "area_poros_cm2",
-            "longitud_contorno_px",
-            "longitud_contorno_cm",
-            "area_pared_poros_cm2",
-            "porosidad_exterior",
-            "area_pared_poros_exteriores_cm2",
-        ])
-
-        for r in records:
-            writer.writerow([
-                r.image_name,
-                r.pixeles_poro,
-                r.area_mascara_pixeles,
-                f"{r.porosidad:.6f}",
-                f"{r.area_poros_cm2:.6f}",
-                f"{r.longitud_contorno_px:.2f}",
-                f"{r.longitud_contorno_cm:.4f}",
-                f"{r.area_pared_poros_cm2:.6f}",
-                f"{r.porosidad_exterior:.6f}",
-                f"{r.area_pared_poros_exteriores_cm2:.6f}",
-            ])
-
-    return output_path

@@ -4,25 +4,37 @@ from tkinter import filedialog, messagebox
 from typing import List, Optional
 
 import customtkinter as ctk
-import cv2
-import numpy as np
 from PIL import Image
 
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 from help_window import HelpWindow
+from image_analysis_window import ImageAnalysisWindow
 
 from backend_poros import (
-    MaskConfig,
-    ThresholdConfig,
     GeometryConfig,
-    StlExportConfig,
-    run_full_analysis,
-    export_pores_stl,
+    MaskConfig,
     compute_per_image_analysis,
     export_per_image_analysis_to_csv,
+    export_pores_stl,
+    export_volumes_csv,
+    format_results_summary,
+    image_resolution,
+    prepare_preview,
+    run_full_analysis,
 )
+from backend_poros.configuration import (
+    DEFAULT_GEOMETRY,
+    DEFAULT_MASK,
+    DEFAULT_STL,
+    DEFAULT_THRESHOLD,
+    build_geometry_config,
+    build_mask_config,
+    build_stl_export_config,
+    build_threshold_config,
+)
+from backend_poros.results import SliceSeries
 
 
 ctk.set_appearance_mode("Dark")
@@ -43,17 +55,12 @@ class PorosApp(ctk.CTk):
         self.geom_cfg: Optional[GeometryConfig] = None
         self.mask_cfg: Optional[MaskConfig] = None
         self.help_window = None
+        self.image_analysis_window = None
 
         # Variables de UI
         self.selected_images_var = tk.StringVar(value="No images selected")
         self.resolution_info_var = tk.StringVar(value="")
         self.current_slice_info = tk.StringVar(value="Slice: -/-")
-
-        # Variables de Configuración (valores por defecto)
-        self.default_crop = {"y_min": 10, "y_max": 745, "x_min": 15, "x_max": 750}
-        self.default_circle = {"use": True, "dy": -15, "dx": 0, "margin": 15}
-        self.default_geom = {"pixel": 0.1, "slice_dist": 0.5}
-        self.default_stl = {"tipo": "Internal", "sigma_z": 0.6, "sigma_xy": 1.0, "iteraciones_taubin": 10}
 
         # --- Layout Principal ---
         self.grid_columnconfigure(1, weight=1)
@@ -112,40 +119,43 @@ class PorosApp(ctk.CTk):
 
         ctk.CTkLabel(frame_geom, text="Pixel dimension (mm):").grid(row=0, column=0, padx=5, pady=5, sticky="w")
         self.entry_pixel = ctk.CTkEntry(frame_geom, width=80)
-        self.entry_pixel.insert(0, str(self.default_geom["pixel"]))
+        self.entry_pixel.insert(0, str(DEFAULT_GEOMETRY.pixel_size_mm))
         self.entry_pixel.grid(row=0, column=1, padx=5, pady=5)
 
         ctk.CTkLabel(frame_geom, text="Distance between images (mm):").grid(row=1, column=0, padx=5, pady=5, sticky="w")
         self.entry_slice = ctk.CTkEntry(frame_geom, width=80)
-        self.entry_slice.insert(0, str(self.default_geom["slice_dist"]))
+        self.entry_slice.insert(0, str(DEFAULT_GEOMETRY.slice_distance_mm))
         self.entry_slice.grid(row=1, column=1, padx=5, pady=5)
 
         # PASO 3: REGIÓN DE INTERÉS (ROI)
         self._create_step_label("3. Region of Interest (ROI)")
 
+        y_min, y_max, x_min, x_max = DEFAULT_MASK.crop
+        dy, dx = DEFAULT_MASK.circle_center_offset
         frame_crop = ctk.CTkFrame(self.sidebar)
         frame_crop.pack(padx=20, pady=5, fill="x")
         frame_crop.grid_columnconfigure((1, 3), weight=1)
 
-        self.entry_ymin = self._create_labeled_entry(frame_crop, "Y min:", str(self.default_crop["y_min"]), 0, 0)
-        self.entry_ymax = self._create_labeled_entry(frame_crop, "Y max:", str(self.default_crop["y_max"]), 0, 2)
-        self.entry_xmin = self._create_labeled_entry(frame_crop, "X min:", str(self.default_crop["x_min"]), 1, 0)
-        self.entry_xmax = self._create_labeled_entry(frame_crop, "X max:", str(self.default_crop["x_max"]), 1, 2)
+        self.entry_ymin = self._create_labeled_entry(frame_crop, "Y min:", str(y_min), 0, 0)
+        self.entry_ymax = self._create_labeled_entry(frame_crop, "Y max:", str(y_max), 0, 2)
+        self.entry_xmin = self._create_labeled_entry(frame_crop, "X min:", str(x_min), 1, 0)
+        self.entry_xmax = self._create_labeled_entry(frame_crop, "X max:", str(x_max), 1, 2)
 
         for entry in [self.entry_ymin, self.entry_ymax, self.entry_xmin, self.entry_xmax]:
             entry.bind("<FocusOut>", lambda e: self._update_all_previews())
             entry.bind("<Return>", lambda e: self._update_all_previews())
 
         self.switch_circle = ctk.CTkSwitch(self.sidebar, text="Circular Mask", command=self._update_all_previews)
-        self.switch_circle.select()
+        if DEFAULT_MASK.use_circular_mask:
+            self.switch_circle.select()
         self.switch_circle.pack(padx=20, pady=(10, 5), anchor="w")
 
         frame_circle = ctk.CTkFrame(self.sidebar)
         frame_circle.pack(padx=20, pady=5, fill="x")
 
-        self.entry_dy = self._create_labeled_entry(frame_circle, "Center ΔY:", str(self.default_circle["dy"]), 0, 0)
-        self.entry_dx = self._create_labeled_entry(frame_circle, "Center ΔX:", str(self.default_circle["dx"]), 0, 2)
-        self.entry_margin = self._create_labeled_entry(frame_circle, "Margin:", str(self.default_circle["margin"]), 1, 0)
+        self.entry_dy = self._create_labeled_entry(frame_circle, "Center ΔY:", str(dy), 0, 0)
+        self.entry_dx = self._create_labeled_entry(frame_circle, "Center ΔX:", str(dx), 0, 2)
+        self.entry_margin = self._create_labeled_entry(frame_circle, "Margin:", str(DEFAULT_MASK.circle_margin), 1, 0)
 
         for entry in [self.entry_dy, self.entry_dx, self.entry_margin]:
             entry.bind("<FocusOut>", lambda e: self._update_all_previews())
@@ -158,10 +168,10 @@ class PorosApp(ctk.CTk):
         self.switch_smooth.pack(padx=20, pady=5, anchor="w")
 
         self.slider_thresh = ctk.CTkSlider(self.sidebar, from_=0, to=255, number_of_steps=255, command=self._on_slider_change)
-        self.slider_thresh.set(60)
+        self.slider_thresh.set(DEFAULT_THRESHOLD)
         self.slider_thresh.pack(padx=20, pady=(10, 0), fill="x")
 
-        self.lbl_thresh_val = ctk.CTkLabel(self.sidebar, text="Value: 60")
+        self.lbl_thresh_val = ctk.CTkLabel(self.sidebar, text=f"Value: {DEFAULT_THRESHOLD}")
         self.lbl_thresh_val.pack(padx=20, pady=(0, 10))
 
         # PASO 5: EJECUCIÓN
@@ -191,19 +201,19 @@ class PorosApp(ctk.CTk):
         frame_stl_params.grid_columnconfigure((1, 3), weight=1)
 
         self.entry_sigma_z = self._create_labeled_entry(
-            frame_stl_params, "Sigma Z:", str(self.default_stl["sigma_z"]), 0, 0
+            frame_stl_params, "Sigma Z:", str(DEFAULT_STL.sigma_z), 0, 0
         )
         self.entry_sigma_xy = self._create_labeled_entry(
-            frame_stl_params, "Sigma XY:", str(self.default_stl["sigma_xy"]), 0, 2
+            frame_stl_params, "Sigma XY:", str(DEFAULT_STL.sigma_xy), 0, 2
         )
         self.entry_iteraciones_taubin = self._create_labeled_entry(
-            frame_stl_params, "Taubin Iter.:", str(self.default_stl["iteraciones_taubin"]), 1, 0
+            frame_stl_params, "Taubin Iter.:", str(DEFAULT_STL.iteraciones_taubin), 1, 0
         )
 
         frame_stl = ctk.CTkFrame(self.sidebar, fg_color="transparent")
         frame_stl.pack(padx=20, pady=5, fill="x")
 
-        self.stl_type_var = ctk.StringVar(value=self.default_stl["tipo"])
+        self.stl_type_var = ctk.StringVar(value=DEFAULT_STL.tipo)
 
         self.btn_exp_stl = ctk.CTkButton(
             frame_stl,
@@ -222,6 +232,14 @@ class PorosApp(ctk.CTk):
         )
         self.combo_stl_type.pack(side="right")
 
+        self.btn_image_analysis = ctk.CTkButton(
+            self.sidebar,
+            text="Image Analysis",
+            state="disabled",
+            command=self.open_image_analysis,
+        )
+        self.btn_image_analysis.pack(padx=20, pady=5, fill="x")
+
         self.btn_exp_csv = ctk.CTkButton(
             self.sidebar,
             text="Export CSV (3D Volumes)",
@@ -237,6 +255,9 @@ class PorosApp(ctk.CTk):
             command=self.on_export_csv_por_imagen,
         )
         self.btn_exp_csv2d.pack(padx=20, pady=5, fill="x")
+        self.result_buttons = (
+            self.btn_exp_stl, self.btn_image_analysis, self.btn_exp_csv, self.btn_exp_csv2d
+        )
 
         ctk.CTkLabel(self.sidebar, text="Version 2", text_color="gray").pack(side="bottom", pady=20)
 
@@ -245,6 +266,36 @@ class PorosApp(ctk.CTk):
             self.help_window.lift()
         else:
             self.help_window = HelpWindow(self)
+
+    def open_image_analysis(self):
+        if self.analysis is None or self.geom_cfg is None:
+            return
+        if self.image_analysis_window is not None and self.image_analysis_window.winfo_exists():
+            self.image_analysis_window.deiconify()
+            self.image_analysis_window.lift()
+            return
+
+        try:
+            series = SliceSeries(
+                self.image_paths, self.analysis.segmentation, self.geom_cfg,
+                external_pore_ids=self.analysis.external_pore_ids,
+            )
+        except ValueError as exc:
+            messagebox.showwarning("Image Analysis", str(exc))
+            return
+        self.image_analysis_window = ImageAnalysisWindow(self, series, self.current_image_index)
+        self.image_analysis_window.protocol("WM_DELETE_WINDOW", self._close_image_analysis)
+
+    def _close_image_analysis(self):
+        if self.image_analysis_window is not None:
+            self.image_analysis_window.destroy()
+            self.image_analysis_window = None
+
+    def _reset_analysis(self):
+        self._close_image_analysis()
+        self.analysis = self.mask_cfg = self.geom_cfg = None
+        for button in self.result_buttons:
+            button.configure(state="disabled")
 
     def _build_main_area(self):
         self.main_area.grid_columnconfigure(0, weight=1)
@@ -328,6 +379,9 @@ class PorosApp(ctk.CTk):
             filetypes=[("Images", "*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp"), ("All", "*.*")],
         )
         if paths:
+            self._reset_analysis()
+            self.textbox_results.delete("0.0", "end")
+            self.textbox_results.insert("0.0", "Analysis results will appear here...")
             self.image_paths = sorted(list(paths))
             self.current_image_index = 0
             self.selected_images_var.set(f"{len(self.image_paths)} images loaded")
@@ -341,11 +395,10 @@ class PorosApp(ctk.CTk):
             self.resolution_info_var.set("")
             return
 
-        img0 = self.imread_unicode(self.image_paths[0])
-        if img0 is None:
-            return
-        h0, w0 = img0.shape[:2]
-        self.resolution_info_var.set(f"{w0} x {h0} px")
+        resolution = image_resolution(self.image_paths[0])
+        if resolution is not None:
+            width, height = resolution
+            self.resolution_info_var.set(f"{width} x {height} px")
 
     def on_prev_image(self):
         if self.image_paths:
@@ -357,10 +410,19 @@ class PorosApp(ctk.CTk):
             self.current_image_index = (self.current_image_index + 1) % len(self.image_paths)
             self._update_all_previews()
 
-    def imread_unicode(self, path):
-        with open(path, "rb") as f:
-            data = np.frombuffer(f.read(), np.uint8)
-        return cv2.imdecode(data, cv2.IMREAD_COLOR)
+    def _read_image_settings(self):
+        mask_cfg = build_mask_config(
+            y_min=self.entry_ymin.get(),
+            y_max=self.entry_ymax.get(),
+            x_min=self.entry_xmin.get(),
+            x_max=self.entry_xmax.get(),
+            use_circle=self.switch_circle.get(),
+            dy=self.entry_dy.get(),
+            dx=self.entry_dx.get(),
+            margin=self.entry_margin.get(),
+        )
+        thr_cfg = build_threshold_config(self.slider_thresh.get(), self.switch_smooth.get())
+        return mask_cfg, thr_cfg
 
     def _update_all_previews(self, *args):
         if not self.image_paths:
@@ -372,55 +434,20 @@ class PorosApp(ctk.CTk):
         self.current_slice_info.set(f"Slice: {idx + 1}/{len(self.image_paths)} - {os.path.basename(path)}")
 
         try:
-            mask_cfg = self._build_mask_config_safe()
-            thr_cfg = self._build_threshold_config_safe()
-
-            img_bgr = self.imread_unicode(path)
-            if img_bgr is None:
-                return
-            img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
-            h, w = img_rgb.shape[:2]
-
-            y_min, y_max, x_min, x_max = mask_cfg.crop
-            y_min, y_max = max(0, min(h, y_min)), max(0, min(h, y_max))
-            x_min, x_max = max(0, min(w, x_min)), max(0, min(w, x_max))
-
-            img_crop = img_rgb[y_min:y_max, x_min:x_max].copy()
-            if img_crop.size == 0:
+            mask_cfg, thr_cfg = self._read_image_settings()
+            preview = prepare_preview(path, mask_cfg, thr_cfg)
+            if preview is None:
                 return
 
-            circle_mask = np.ones(img_crop.shape[:2], dtype=bool)
-            if mask_cfg.use_circular_mask:
-                ch, cw = img_crop.shape[:2]
-                dy, dx = mask_cfg.circle_center_offset
-                cy, cx = ch // 2 + dy, cw // 2 + dx
-                radius = max(1, min(ch, cw) // 2 - mask_cfg.circle_margin)
-                y_grid, x_grid = np.ogrid[:ch, :cw]
-                dist2 = (x_grid - cx) ** 2 + (y_grid - cy) ** 2
-                circle_mask = dist2 <= radius**2
-
-            img_masked = img_crop.copy()
-            img_masked[~circle_mask] = 0
-
-            gray = cv2.cvtColor(img_crop, cv2.COLOR_RGB2GRAY)
-            if thr_cfg.apply_smoothing:
-                gray = cv2.medianBlur(gray, 3)
-                gray = cv2.GaussianBlur(gray, (3, 3), 0)
-
-            val_thresh = thr_cfg.manual_threshold
-            _, binaria = cv2.threshold(gray, val_thresh, 255, cv2.THRESH_BINARY_INV)
-            binaria[~circle_mask] = 0
-
-            self._display_image(img_rgb, self.lbl_img_orig)
-            self._display_image(img_masked, self.lbl_img_proc)
-            self._display_image(binaria, self.lbl_img_bin, is_gray=True)
-
-            self._update_histogram(gray[circle_mask], val_thresh)
+            self._display_image(preview.original, self.lbl_img_orig)
+            self._display_image(preview.masked, self.lbl_img_proc)
+            self._display_image(preview.binary, self.lbl_img_bin)
+            self._update_histogram(preview.histogram_values, preview.threshold)
 
         except Exception as e:
             print(f"Error preview: {e}")
 
-    def _display_image(self, img_array, label_widget, is_gray=False):
+    def _display_image(self, img_array, label_widget):
         h, w = img_array.shape[:2]
 
         max_h = 500
@@ -435,65 +462,11 @@ class PorosApp(ctk.CTk):
 
     def _update_histogram(self, values, threshold):
         self.hist_ax.clear()
-        self.hist_ax.hist(values.ravel(), bins=100, range=(0, 255), color="gray", alpha=0.7)
+        self.hist_ax.hist(values, bins=100, range=(0, 255), color="gray", alpha=0.7)
         self.hist_ax.axvline(threshold, color="red", linestyle="--")
         self.hist_ax.set_title(f"Histogram (Thresh={threshold})", fontsize=9, color="black")
         self.hist_ax.tick_params(axis="both", labelsize=8)
         self.hist_canvas.draw_idle()
-
-    # --- Config Builders ---
-    def _get_int(self, entry_widget, default=0):
-        try:
-            return int(entry_widget.get())
-        except Exception:
-            return default
-
-    def _get_float(self, entry_widget, default=0.0):
-        try:
-            return float(entry_widget.get())
-        except Exception:
-            return default
-
-    def _build_mask_config_safe(self):
-        y_min = self._get_int(self.entry_ymin, 0)
-        y_max = self._get_int(self.entry_ymax, 100)
-        x_min = self._get_int(self.entry_xmin, 0)
-        x_max = self._get_int(self.entry_xmax, 100)
-
-        dy = self._get_int(self.entry_dy, 0)
-        dx = self._get_int(self.entry_dx, 0)
-        margin = self._get_int(self.entry_margin, 0)
-        use = bool(self.switch_circle.get())
-
-        return MaskConfig(
-            crop=(y_min, y_max, x_min, x_max),
-            use_circular_mask=use,
-            circle_center_offset=(dy, dx),
-            circle_margin=margin,
-        )
-
-    def _build_threshold_config_safe(self):
-        val = int(self.slider_thresh.get())
-        smooth = bool(self.switch_smooth.get())
-        return ThresholdConfig(use_otsu=False, manual_threshold=val, apply_smoothing=smooth)
-
-    def _build_geo_config_safe(self):
-        px = self._get_float(self.entry_pixel, 0.1)
-        dz = self._get_float(self.entry_slice, 0.5)
-        return GeometryConfig(pixel_size_mm=px, slice_distance_mm=dz)
-
-    def _build_stl_export_config_safe(self):
-        return StlExportConfig(
-            tipo=self.stl_type_var.get(),
-            aplicar_gaussiano=bool(self.switch_stl_gauss.get()),
-            aplicar_taubin=bool(self.switch_stl_taubin.get()),
-            sigma_z=self._get_float(self.entry_sigma_z, self.default_stl["sigma_z"]),
-            sigma_xy=self._get_float(self.entry_sigma_xy, self.default_stl["sigma_xy"]),
-            iteraciones_taubin=self._get_int(
-                self.entry_iteraciones_taubin,
-                self.default_stl["iteraciones_taubin"],
-            ),
-        )
 
     # --- Acciones principales ---
     def on_run_analysis(self):
@@ -501,15 +474,15 @@ class PorosApp(ctk.CTk):
             messagebox.showwarning("Attention", "Select images first.")
             return
 
+        self._reset_analysis()
         self.btn_run.configure(state="disabled", text="Processing...")
         self.textbox_results.delete("0.0", "end")
         self.textbox_results.insert("0.0", "Starting analysis... please wait.\n")
         self.update()
 
         try:
-            mask_cfg = self._build_mask_config_safe()
-            thr_cfg = self._build_threshold_config_safe()
-            geom_cfg = self._build_geo_config_safe()
+            mask_cfg, thr_cfg = self._read_image_settings()
+            geom_cfg = build_geometry_config(self.entry_pixel.get(), self.entry_slice.get())
 
             self.mask_cfg = mask_cfg
             self.geom_cfg = geom_cfg
@@ -523,9 +496,8 @@ class PorosApp(ctk.CTk):
 
             self._show_results_summary()
 
-            self.btn_exp_stl.configure(state="normal")
-            self.btn_exp_csv.configure(state="normal")
-            self.btn_exp_csv2d.configure(state="normal")
+            for button in self.result_buttons:
+                button.configure(state="normal")
 
         except Exception as e:
             messagebox.showerror("Error", f"Analysis failed: {str(e)}")
@@ -537,20 +509,7 @@ class PorosApp(ctk.CTk):
         if not self.analysis:
             return
 
-        res = self.analysis
-        n_imgs = len(res.segmentation.labels_by_image)
-        n_int = len(res.internal_pore_ids)
-        vol_total = res.total_internal_volume_mm3
-
-        summary = (
-            f"=== ANALYSIS COMPLETED ===\n\n"
-            f"Processed Images: {n_imgs}\n"
-            f"Internal Pores (Closed): {n_int}\n"
-            f"Total Internal Pore Volume: {vol_total:.4f} mm³\n\n"
-            f"3D components detected: {len(res.internal_components)}\n"
-            f"Pores connected to the outside: {len(res.external_pore_ids)}\n"
-        )
-        self.textbox_results.insert("end", summary)
+        self.textbox_results.insert("end", format_results_summary(self.analysis))
 
     def on_generate_stl(self):
         if self.analysis is None or self.geom_cfg is None:
@@ -566,7 +525,14 @@ class PorosApp(ctk.CTk):
             self.btn_exp_stl.configure(state="disabled", text="Exporting...")
             self.update()
             try:
-                export_cfg = self._build_stl_export_config_safe()
+                export_cfg = build_stl_export_config(
+                    tipo=self.stl_type_var.get(),
+                    aplicar_gaussiano=self.switch_stl_gauss.get(),
+                    aplicar_taubin=self.switch_stl_taubin.get(),
+                    sigma_z=self.entry_sigma_z.get(),
+                    sigma_xy=self.entry_sigma_xy.get(),
+                    iteraciones_taubin=self.entry_iteraciones_taubin.get(),
+                )
 
                 n, final_path = export_pores_stl(
                     self.analysis,
@@ -595,14 +561,7 @@ class PorosApp(ctk.CTk):
             self.btn_exp_csv.configure(state="disabled", text="Exporting...")
             self.update()
             try:
-                import csv
-
-                comps = sorted(self.analysis.internal_components, key=lambda c: c.volume_mm3, reverse=True)
-                with open(path, "w", newline="", encoding="utf-8") as f:
-                    writer = csv.writer(f, delimiter=";")
-                    writer.writerow(["id", "vol_mm3", "n_slices"])
-                    for c in comps:
-                        writer.writerow([c.component_id, f"{c.volume_mm3:.5f}", c.n_slices])
+                export_volumes_csv(self.analysis, path)
                 messagebox.showinfo("Success", "CSV saved.")
             except Exception as e:
                 messagebox.showerror("Error", str(e))

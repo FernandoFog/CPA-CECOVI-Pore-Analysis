@@ -3,32 +3,17 @@ from __future__ import annotations
 import os
 from typing import Dict, List, Tuple
 
-import cv2
 import numpy as np
 from skimage import measure
-from skimage.filters import threshold_otsu
 
+from .image_processing import (
+    build_circular_mask,
+    crop_image,
+    grayscale,
+    imread_unicode,
+    segment_pores,
+)
 from .models import MaskConfig, ThresholdConfig, PoreAreaRecord, SegmentationResult
-
-
-def _build_circular_mask(shape: Tuple[int, int], mask_cfg: MaskConfig) -> np.ndarray:
-    """
-    Construye una máscara circular booleana dentro de un recorte de tamaño `shape` (h, w).
-    Replica la lógica geométrica de tu script original.
-    """
-    h, w = shape
-    if not mask_cfg.use_circular_mask:
-        return np.ones((h, w), dtype=bool)
-
-    dy, dx = mask_cfg.circle_center_offset
-    cy = h // 2 + dy
-    cx = w // 2 + dx
-    radio = min(h, w) // 2 - mask_cfg.circle_margin
-
-    Y, X = np.ogrid[:h, :w]
-    dist2 = (X - cx) ** 2 + (Y - cy) ** 2
-    mask = dist2 <= radio ** 2
-    return mask
 
 
 def _segment_gray(
@@ -41,29 +26,11 @@ def _segment_gray(
       - labels: matriz de etiquetas (int32, 0=fondo, 1..N = poro)
       - num_poros: cantidad de poros detectados
     """
-    gray = gray.astype(np.uint8)
-    valores = np.unique(gray)
-
-    if thr_cfg.manual_threshold is None and not thr_cfg.use_otsu and len(valores) <= 2:
-        poros = (gray == 0)
-    else:
-        if thr_cfg.manual_threshold is not None:
-            thr = thr_cfg.manual_threshold
-        elif thr_cfg.use_otsu:
-            thr = threshold_otsu(gray)
-        else:
-            thr = threshold_otsu(gray)
-
-        poros = gray < thr
-
+    poros = segment_pores(gray, thr_cfg)
     labels, num_poros = measure.label(poros, connectivity=2, return_num=True)
     labels = labels.astype(np.int32)
     return poros, labels, num_poros
 
-def imread_unicode(path: str):
-    with open(path, "rb") as f:
-        data = np.frombuffer(f.read(), np.uint8)
-    return cv2.imdecode(data, cv2.IMREAD_COLOR)
 
 def procesar_imagenes(
     image_paths: List[str],
@@ -90,21 +57,9 @@ def procesar_imagenes(
             print(f"[procesar_imagenes] ⚠ No se pudo leer: {path}")
             continue
 
-        # Recorte
-        y_min, y_max, x_min, x_max = mask_cfg.crop
-        imagen_crop = imagen_color[y_min:y_max, x_min:x_max].copy()
-
-        # Máscara circular
-        h, w, _ = imagen_crop.shape
-        mask_circ = _build_circular_mask((h, w), mask_cfg)
-
-        # A escala de grises + filtrado suave
-        gris = cv2.cvtColor(imagen_crop, cv2.COLOR_BGR2GRAY)
-        if getattr(thr_cfg, "apply_smoothing", False):
-            # Mediana
-            gris = cv2.medianBlur(gris, 3)
-            # Gaussian Blur
-            gris = cv2.GaussianBlur(gris, (3, 3), 0)
+        imagen_crop = crop_image(imagen_color, mask_cfg)
+        mask_circ = build_circular_mask(imagen_crop.shape[:2], mask_cfg)
+        gris = grayscale(imagen_crop, getattr(thr_cfg, "apply_smoothing", False))
 
         # Forzamos fuera del círculo a valor alto (fondo "blanco")
         gris_masked = gris.copy()

@@ -94,9 +94,30 @@ class HelpWindow(ctk.CTkToplevel):
         )
 
 
-        # 7. Suavizado del STL
         self._add_section(
-            "5.1. STL Smoothing",
+            "5.1. Image Analysis",
+            "After running the analysis, click 'Image Analysis' below 'Export STL'.\n"
+            "Drag the slider or enter a height in mm and press Enter. Previous and Next move one slice at a time.\n\n"
+            "Sample height equals the number of slices multiplied by the distance between images. "
+            "The first slice starts at 0 mm. The total height selects the last slice.\n\n"
+            "Original shows the source image. Binarized shows the analyzed region with pores in the chart colors.\n\n"
+            "Open (blue) shows pores connected to the exterior in 3D. Closed (orange) shows isolated pores. "
+            "The checkboxes filter the binarized image, histogram and summary together. "
+            "Hidden pores and solid material appear black. The original image stays unchanged. "
+            "Hover over an interval to see the counts for each group.\n\n"
+            "Choose Area for mm² or Diameter for the equivalent circular diameter in mm. "
+            "Size intervals use a logarithmic scale. Stacked counts use a linear scale.\n\n"
+            "Export Image saves the current view at full resolution as PNG or TIFF.\n"
+            "Export Chart saves the area or diameter histogram as a 300 dpi PNG or TIFF. "
+            "The legend lists the checked groups and their counts for the selected slice.\n"
+            "For Export CSV, choose Individual pores to save each pore's ID, connectivity, area and diameter. "
+            "Choose Histogram to save the displayed size intervals and counts. Both use the active filters.\n\n"
+            "After changing the scale or segmentation settings, run the analysis again."
+        )
+
+        # Suavizado del STL
+        self._add_section(
+            "5.2. STL Smoothing",
             "These options apply ONLY to the exported 3D model and do not change the 2D analysis or the calculated volumes.\n\n"
             "• Gaussian Smoothing:\n"
             "  Applied to the 3D volume before generating the mesh. Helps round off stepped surfaces.\n"

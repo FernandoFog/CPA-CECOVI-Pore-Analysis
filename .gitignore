@@ -1,24 +1,59 @@
-﻿# Ignorar todo por defecto
+﻿# Ignore all files by default
 *
 
+# Source code
+!main.py
+!help_window.py
+!image_analysis_window.py
 !backend_poros/
 !backend_poros/**
 
+# Automated tests
+!tests/
+!tests/**/*.py
 
-!dist/
-!dist/**
+# Documentation
+!README.md
+!CHANGELOG.md
+!LICENSE
+!CITATION.cff
 
-# Permitir archivos específicos
-!main.py
-!help_window.py
+# Project resources
 !icono.ico
 !requirements.txt
 
-# Permitir también estos archivos
+# Git configuration
 !.gitignore
 !.gitattributes
 
-# No subir caché de Python
-backend_poros/__pycache__/
+# GitHub Actions
+!.github/
+!.github/workflows/
+!.github/workflows/*.yml
+!.github/workflows/*.yaml
+
+# Python cache
 **/__pycache__/
 *.pyc
+*.pyo
+*.pyd
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# PyInstaller build files
+build/
+dist/
+*.spec
+*.exe
+
+# IDE configuration
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini

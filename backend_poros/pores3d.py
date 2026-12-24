@@ -11,6 +11,7 @@ from trimesh.smoothing import filter_taubin
 from scipy.ndimage import gaussian_filter
 from skimage.measure import marching_cubes
 
+from .image_processing import circle_geometry
 from .models import (
     MaskConfig,
     GeometryConfig,
@@ -36,14 +37,7 @@ def construir_mascara_borde_circular(shape: Tuple[int, int], mask_cfg: MaskConfi
         borde[:, 0] = borde[:, -1] = True
         return borde
 
-    dy, dx = mask_cfg.circle_center_offset
-    cy = h // 2 + dy
-    cx = w // 2 + dx
-    radio = min(h, w) // 2 - mask_cfg.circle_margin
-
-    Y, X = np.ogrid[:h, :w]
-    dist2 = (X - cx) ** 2 + (Y - cy) ** 2
-
+    dist2, radio = circle_geometry(shape, mask_cfg)
     mascara_exterior = dist2 <= radio ** 2
     if radio > 1:
         mascara_interior = dist2 <= (radio - 1) ** 2

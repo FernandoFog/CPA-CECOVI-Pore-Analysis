@@ -12,22 +12,11 @@ from .models import MaskConfig, GeometryConfig, AnalysisResult, ImageAnalysisRec
 
 
 def _build_pore_mask(matriz_poros: np.ndarray) -> np.ndarray:
-    """Máscara booleana de poros, equivalente a (matriz != "") en analisis.py.
-
-    - Si la matriz es de strings/objetos: considera poro a cualquier valor distinto de "".
-    - Si la matriz es numérica: considera fondo al valor MÁS FRECUENTE (mode) y marca poro
-      a todo lo distinto a ese valor. Esto evita errores típicos como usar `> 0` cuando
-      el fondo es -1 y los IDs empiezan en 0 (o cualquier convención similar).
-    """
+    """La segmentación asigna 0 al fondo e IDs positivos a los poros."""
     if matriz_poros.dtype.kind in {"U", "S", "O"}:
         # analisis.py: fondo = ""
         return matriz_poros != ""
-    # numérico: inferir fondo como el valor modal (más frecuente)
-    vals, counts = np.unique(matriz_poros, return_counts=True)
-    if vals.size == 0:
-        return np.zeros_like(matriz_poros, dtype=bool)
-    fondo = vals[int(np.argmax(counts))]
-    return matriz_poros != fondo
+    return matriz_poros > 0
 
 
 def _normalize_external_ids(external_ids, matriz_poros: np.ndarray):

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Dict, Tuple, List
+from typing import Dict, Iterable, Tuple, List
 
 import numpy as np
 import networkx as nx
@@ -9,12 +9,14 @@ import networkx as nx
 from .models import OverlapResult, GraphResult
 
 
-def construir_grafo_ids(overlaps: OverlapResult) -> GraphResult:
+def construir_grafo_ids(overlaps: OverlapResult, pore_ids: Iterable[int] = ()) -> GraphResult:
     """
     Grafo donde cada nodo es un ID global de poro (int).
+    Pasar todos los IDs de la segmentación conserva también los poros aislados.
     Hay arista entre dos poros si se solapan en cortes consecutivos.
     """
     G = nx.Graph()
+    G.add_nodes_from(map(int, pore_ids))
     image_pairs = overlaps.overlaps
 
     # deducir orden de imágenes a partir de las claves

@@ -32,6 +32,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Corrected total and open porosity when a pore is the most frequent label in a slice.
+- Included isolated closed pores in 3D component counts and internal volume totals.
 - Added padding before STL export.
 
 ## [1.0.0]

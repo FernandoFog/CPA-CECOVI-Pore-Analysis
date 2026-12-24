@@ -39,8 +39,9 @@ def run_full_analysis(
     # 2) Superposiciones entre cortes
     overlaps = calcular_superposiciones(seg_result.labels_by_image)
 
-    # 3) Grafo de IDs
-    graph_result = construir_grafo_ids(overlaps)
+    # 3) Incluir también los poros que no se solapan con cortes vecinos.
+    ids_todos = obtener_todos_los_ids(seg_result.labels_by_image)
+    graph_result = construir_grafo_ids(overlaps, pore_ids=ids_todos)
 
     # 4) Poros exteriores / interiores
     _, ids_conectados_exterior = obtener_ids_exteriores(
@@ -49,7 +50,6 @@ def run_full_analysis(
         graph_result.graph,
     )
 
-    ids_todos = obtener_todos_los_ids(seg_result.labels_by_image)
     external_ids = ids_conectados_exterior
     internal_ids = ids_todos - external_ids
 

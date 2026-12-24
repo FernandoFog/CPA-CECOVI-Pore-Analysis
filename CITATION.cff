@@ -22,6 +22,7 @@ keywords:
   - pore connectivity
   - porosity
 version: "1.1.1"
+doi: "10.5281/zenodo.25607574"
 date-released: 2026-12-24
 license: MIT
 repository-code: "https://github.com/FernandoFog/CPA-CECOVI-Pore-Analysis"

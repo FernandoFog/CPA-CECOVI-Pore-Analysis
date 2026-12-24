@@ -1,6 +1,14 @@
 # CPA-CECOVI-Pore-Analysis
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25607573.svg)](https://doi.org/10.5281/zenodo.25607573)
+
 An open-source Python workflow for pore characterization in pervious concrete using X-ray computed tomography (XCT).
+
+## Citation
+
+Please cite the version you used. For v1.1.1, use the following reference.
+
+Fogliatti, F., & Carrasco, M. F. (2026). *CPA – CECOVI Pore Analysis* (v1.1.1) [Software]. Zenodo. [https://doi.org/10.5281/zenodo.25607574](https://doi.org/10.5281/zenodo.25607574)
 
 ## 🔬 Overview
 

@@ -4,6 +4,8 @@
 
 An open-source Python workflow for pore characterization in pervious concrete using X-ray computed tomography (XCT).
 
+[Install and run CPA](#installation) · [Analyze a stack](#analyze-a-stack) · [Verify the installation](#verify-the-installation)
+
 ## Citation
 
 Please cite the version you used. For v1.1.1, use the following reference.
@@ -21,7 +23,7 @@ The software is particularly suited for pervious concrete analysis but can be ex
 ## ⚙️ Features
 
 - Image preprocessing (ROI cropping and circular masking)
-- Thresholding (manual or Otsu)
+- Manual thresholding in the desktop application (Otsu is available through the Python backend)
 - Optional smoothing (median + Gaussian)
 - 2D pore labeling per slice
 - 3D pore connectivity reconstruction using graphs
@@ -101,9 +103,120 @@ The pipeline follows these steps:
 See the [contribution guide](CONTRIBUTING.md) to ask for help, report a problem,
 suggest a feature or submit a pull request.
 
-## 📦 Installation
+## Installation
 
-```bash
-git clone https://github.com/FernandoFog/CPA-CECOVI-Pore-Analysis
-cd CPA-CECOVI-Pore-Analysis
-pip install -r requirements.txt
+Choose the Windows executable for desktop use or install from source to run the
+tests, use the Python backend or modify the application. The tested configuration
+is 64-bit Windows with Python 3.13. The desktop interface requires a graphical session.
+
+### Windows executable
+
+1. Open [GitHub Releases](https://github.com/FernandoFog/CPA-CECOVI-Pore-Analysis/releases/latest).
+   Under **Assets**, download the file ending in `-Windows-x64.exe` and
+   `SHA256SUMS.txt` from the same release into one folder.
+2. To verify the download, open PowerShell in that folder. For
+   [v1.1.1](https://github.com/FernandoFog/CPA-CECOVI-Pore-Analysis/releases/tag/v1.1.1),
+   run the following commands. Adjust the filename for a different release.
+
+   ```powershell
+   Get-FileHash .\CPA-v1.1.1-Windows-x64.exe -Algorithm SHA256
+   Get-Content .\SHA256SUMS.txt
+   ```
+
+   The two SHA-256 values should match, ignoring letter case. If they differ,
+   download both files again before running the executable.
+3. Double-click the executable. The **Pore Analysis** window should open.
+   This distribution includes Python and the application dependencies.
+
+### From source on Windows
+
+Install [Git](https://git-scm.com/downloads/win) and
+[64-bit Python 3.13](https://www.python.org/downloads/windows/) with the Python
+launcher, pip and Tcl/Tk support. In PowerShell, start in a writable folder.
+
+```powershell
+git clone --depth 1 https://github.com/FernandoFog/CPA-CECOVI-Pore-Analysis.git
+Set-Location CPA-CECOVI-Pore-Analysis
+```
+
+This downloads the current default branch. To reproduce the archived release,
+use `git clone --branch v1.1.1 --depth 1 https://github.com/FernandoFog/CPA-CECOVI-Pore-Analysis.git`
+in place of the clone command above.
+
+From the project root (the folder containing `main.py`), create an isolated
+environment and install the dependencies pinned in [requirements.txt](requirements.txt).
+Run each command only after the previous one succeeds.
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+```
+
+The last command should report `No broken requirements found.` The dependencies
+include NumPy, SciPy, OpenCV and scikit-image for image processing, NetworkX for
+connectivity, trimesh for mesh export, and CustomTkinter, Pillow and Matplotlib
+for the interface and plots.
+
+Start CPA with the following command. Use it again from the project root in
+future sessions. Calling the environment's Python directly avoids a separate
+activation step.
+
+```powershell
+.\.venv\Scripts\python.exe main.py
+```
+
+## Analyze a stack
+
+1. In **Pore Analysis**, click **Select Files** and select all slices of one
+   sample together. Use equally sized, aligned slices in one folder. CPA sorts
+   filenames alphabetically, so use names such as `slice_001.tif`,
+   `slice_002.tif` and `slice_010.tif`. The first and last slices define the
+   two end faces for connectivity analysis.
+2. Set **Pixel dimension (mm)** to the in-plane pixel size and **Distance
+   between images (mm)** to the spacing between adjacent slices. Use the
+   calibration of your scan and a decimal point, for example `0.1` and `0.5`.
+3. Adjust the crop to the image dimensions. For the full frame, set both minima
+   to zero, **X max** to the width and **Y max** to the height in pixels.
+   Disable **Circular Mask** for a rectangular sample or check the circle
+   position and margin in **Crop/Mask** for a cylinder.
+4. Choose a threshold for the dark pores against the brighter solid material.
+   Click **RUN ANALYSIS** and check that **Processed Images** equals the number
+   of selected slices.
+5. Open **Image Analysis** to inspect individual slices. Use **Export CSV
+   (Pore Analysis)** for per-slice metrics, **Export CSV (3D Volumes)** for
+   closed components or **Export STL** for a mesh.
+
+## Verify the installation
+
+For a source installation, run these commands in PowerShell from the project
+root. The tests generate synthetic images in temporary folders, so no XCT
+dataset is required.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Version 1.1.1 runs 29 tests and should finish with `OK`. To check one known
+volume independently of the desktop interface, run just the following test.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_algorithms.py -k single_slice_closed_pore_volume -v
+```
+
+The [test](tests/test_algorithms.py) checks that a six-pixel closed pore in
+one interior slice contributes `6 × (0.2 mm)² × 0.5 mm = 0.12 mm³` to the total
+internal volume. Expect one test ending in `OK`.
+
+### Troubleshooting
+
+- **Python launcher cannot find 3.13** — run `py -0p` to list installations.
+  If the launcher is unavailable, use `python -m venv .venv` after checking
+  that `python --version` reports Python 3.13.
+- **Missing module** — check that you are in the project root and repeat the
+  dependency installation with `.\.venv\Scripts\python.exe`.
+- **Tkinter error** — run `py -3.13 -m tkinter`. If the test window fails to
+  open, check the desktop session and the Tcl/Tk component of your Python installation.
+
+For further help, follow the [support instructions](CONTRIBUTING.md#ask-for-help).
